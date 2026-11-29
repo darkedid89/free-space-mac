@@ -1,0 +1,54 @@
+/* Russian texts of the Free Space window. The key is the English text used in FreeSpace.swift. */
+
+"Free Space" = "Освободить место";
+
+/* sizes */
+"GB" = "ГБ";
+"MB" = "МБ";
+"less than 1 MB" = "меньше 1 МБ";
+
+/* header */
+"Free: %@ of %@" = "Свободно %@ из %@";
+"%@ is still uploading to iCloud. That space is freed after the upload." = "В iCloud ещё загружается %@. Это место освободится после загрузки.";
+
+/* start screen */
+"Find what can be freed" = "Найти, что освободить";
+"You get a list first. Nothing is deleted until you press “Free up”." = "Сначала покажу список. Ничего не удаляется, пока не нажмёшь «Освободить».";
+"Folders…" = "Папки…";
+"Looking for what can be freed…" = "Ищу, что можно освободить…";
+
+/* list */
+"What's inside" = "Что внутри";
+"Skipped: %@ — %@" = "Пропущено: %@ — %@";
+"size unknown" = "размер неизвестен";
+"nothing to free" = "нечего освобождать";
+"Freed right away: %@" = "Сразу освободится: %@";
+"After the upload to iCloud: %@ more" = "После загрузки в iCloud: ещё %@";
+"Scan again" = "Искать заново";
+"Free up" = "Освободить";
+
+/* progress and result */
+"Freeing up space…" = "Освобождаю место…";
+"Freed %@" = "Освобождено %@";
+"Free: %@ → %@" = "Свободно: %@ → %@";
+"freed %@" = "освобождено %@";
+"done" = "готово";
+"Done" = "Готово";
+"error" = "ошибка";
+"Error" = "Ошибка";
+"It didn't work" = "Не получилось";
+"Back" = "Назад";
+
+/* folders sheet */
+"Folders to watch" = "Папки для проверки";
+"Large files that sit idle in these folders move to iCloud Drive. A link stays in place, so nothing breaks." = "Большие файлы, которые лежат без дела в этих папках, переносятся в iCloud Drive. На месте остаётся ссылка, поэтому ничего не ломается.";
+"No folders yet" = "Папок пока нет";
+"Add folder…" = "Добавить папку…";
+"Remove" = "Убрать";
+"Close" = "Закрыть";
+"Choose" = "Выбрать";
+
+/* engine failures */
+"Could not start the engine: %@" = "Не удалось запустить движок: %@";
+"The engine returned an unreadable answer." = "Движок вернул непонятный ответ.";
+"The engine exited with an error." = "Движок завершился с ошибкой.";

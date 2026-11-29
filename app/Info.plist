@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>io.github.darkedid89.freespace</string>
+  <key>CFBundleName</key><string>Free Space</string>
+  <key>CFBundleDisplayName</key><string>Free Space</string>
+  <key>CFBundleExecutable</key><string>FreeSpace</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>ru</string>
+  </array>
+  <key>LSHasLocalizedDisplayName</key><true/>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Free Space looks for large idle files in the folders you chose and moves them to iCloud Drive.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Free Space looks for large idle files in the folders you chose and moves them to iCloud Drive.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Free Space looks for large idle files in the folders you chose and moves them to iCloud Drive.</string>
+  <key>NSFileProviderDomainUsageDescription</key><string>Free Space puts files into iCloud Drive/Mac-offload and removes their local copies after the upload.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Free Space asks Finder to empty the Trash when you tick that item.</string>
+</dict>
+</plist>

@@ -1,0 +1,7 @@
+"CFBundleName" = "Free Space";
+"CFBundleDisplayName" = "Free Space";
+"NSDownloadsFolderUsageDescription" = "Free Space looks for large idle files in the folders you chose and moves them to iCloud Drive.";
+"NSDocumentsFolderUsageDescription" = "Free Space looks for large idle files in the folders you chose and moves them to iCloud Drive.";
+"NSDesktopFolderUsageDescription" = "Free Space looks for large idle files in the folders you chose and moves them to iCloud Drive.";
+"NSFileProviderDomainUsageDescription" = "Free Space puts files into iCloud Drive/Mac-offload and removes their local copies after the upload.";
+"NSAppleEventsUsageDescription" = "Free Space asks Finder to empty the Trash when you tick that item.";

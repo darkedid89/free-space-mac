@@ -1,0 +1,6 @@
+{
+  "folders": ["~/Projects", "~/Movies/Exports"],
+  "min_size_mb": 10,
+  "idle_days": 5,
+  "session_days": 14
+}

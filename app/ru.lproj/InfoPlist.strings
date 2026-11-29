@@ -1,0 +1,7 @@
+"CFBundleName" = "Освободить место";
+"CFBundleDisplayName" = "Освободить место";
+"NSDownloadsFolderUsageDescription" = "Программа ищет большие неиспользуемые файлы в выбранных папках и переносит их в iCloud Drive.";
+"NSDocumentsFolderUsageDescription" = "Программа ищет большие неиспользуемые файлы в выбранных папках и переносит их в iCloud Drive.";
+"NSDesktopFolderUsageDescription" = "Программа ищет большие неиспользуемые файлы в выбранных папках и переносит их в iCloud Drive.";
+"NSFileProviderDomainUsageDescription" = "Программа кладёт файлы в iCloud Drive/Mac-offload и убирает их копии с Мака после загрузки.";
+"NSAppleEventsUsageDescription" = "Программа просит Finder очистить Корзину, если отмечен этот пункт.";
