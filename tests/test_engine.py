@@ -44,6 +44,11 @@ class EngineCase(unittest.TestCase):
             os.environ.pop("HOME", None)
         else:
             os.environ["HOME"] = self.old_home
+        for dirpath, dirnames, _ in os.walk(self.home):   # tests create read-only folders on purpose
+            for d in dirnames:
+                full = os.path.join(dirpath, d)
+                if not os.path.islink(full):
+                    os.chmod(full, 0o700)
         shutil.rmtree(self.home, ignore_errors=True)
 
     def engine(self, folders=("~/Projects",), **settings):
@@ -184,6 +189,38 @@ class Archives(EngineCase):
         e.uploaded = {rec["tar"]}
         self.assertEqual(e.finalize(all_archives=False)["removed"], 0)
         self.assertTrue(os.path.isdir(src))
+
+    def test_read_only_folders_inside_the_source_are_removed(self):
+        src = self.make_source()
+        locked = os.path.join(src, "skill", "viewer")
+        write(os.path.join(locked, "review.py"), 400)
+        os.chmod(os.path.join(locked, "review.py"), 0o444)
+        os.chmod(locked, 0o555)
+        os.chmod(os.path.dirname(locked), 0o555)
+        e = self.engine()
+        rec = e.make_archive([src], self.home, "old-project", gz=False, auto_delete=True, label="old-project")
+        e.uploaded = {rec["tar"]}
+        self.assertEqual(e.finalize(all_archives=False)["removed"], 1)
+        self.assertFalse(os.path.exists(src))
+
+    def test_source_that_only_lost_files_is_still_removed(self):
+        # an interrupted removal, or the owner deleting part of it: what is left is exactly as archived
+        src = self.make_source()
+        e = self.engine()
+        rec = e.make_archive([src], self.home, "old-project", gz=False, auto_delete=True, label="old-project")
+        os.remove(os.path.join(src, "data", "table.csv"))
+        e.uploaded = {rec["tar"]}
+        self.assertEqual(e.finalize(all_archives=False)["removed"], 1)
+        self.assertFalse(os.path.exists(src))
+
+    def test_source_with_a_new_file_is_kept(self):
+        src = self.make_source()
+        e = self.engine()
+        rec = e.make_archive([src], self.home, "old-project", gz=False, auto_delete=True, label="old-project")
+        write(os.path.join(src, "added-later.txt"), 50)   # not in the archive
+        e.uploaded = {rec["tar"]}
+        self.assertEqual(e.finalize(all_archives=False)["removed"], 0)
+        self.assertTrue(os.path.isfile(os.path.join(src, "added-later.txt")))
 
     def test_manual_archive_is_not_removed_by_the_daily_pass(self):
         src = self.make_source()

@@ -433,11 +433,33 @@ def finalizable(rec):
         return existing, "tar is missing"
     if not is_uploaded(rec["tar"]):
         return existing, "tar not uploaded to iCloud yet"
-    if existing and snapshot(existing, rec["base"]) != {
-            k: v for k, v in rec["files"].items()
-            if any(under_any(os.path.join(rec["base"], k), [s]) for s in existing)}:
-        return existing, "source changed after archiving (re-archive it)"
+    # Every file still on disk must be exactly as it was archived. Files that are gone are fine:
+    # that is an interrupted removal or the owner deleting part of it, and the archive has them.
+    recorded = rec["files"]
+    for rel, now in snapshot(existing, rec["base"]).items():
+        if recorded.get(rel) != now:
+            return existing, "source changed after archiving (re-archive it)"
     return existing, None
+
+
+def remove_tree(path):
+    """Delete a file or a folder, read-only folders included."""
+    if os.path.islink(path) or not os.path.isdir(path):
+        os.remove(path)
+        return
+
+    def unlock(folder):  # entries of a folder without write permission cannot be unlinked
+        mode = stat.S_IMODE(os.lstat(folder).st_mode)
+        if mode & 0o700 != 0o700:
+            os.chmod(folder, mode | 0o700)
+
+    unlock(path)
+    for dirpath, dirnames, _ in os.walk(path):  # top-down: a folder is unlocked before it is entered
+        for d in dirnames:
+            full = os.path.join(dirpath, d)
+            if not os.path.islink(full):
+                unlock(full)
+    shutil.rmtree(path)
 
 
 def finalize(all_archives):
@@ -454,10 +476,7 @@ def finalize(all_archives):
             continue
         freed = sum(du_many(existing).values())
         for s in existing:
-            if os.path.isdir(s) and not os.path.islink(s):
-                shutil.rmtree(s)
-            else:
-                os.remove(s)
+            remove_tree(s)
         rec["finalized"] = now_iso()
         save_record(rec)
         removed += 1
