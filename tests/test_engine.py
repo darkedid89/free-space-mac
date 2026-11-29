@@ -154,6 +154,42 @@ class Evict(EngineCase):
         self.assertEqual(e.evict(manual=True)["files"], 1)
 
 
+class NowAndLater(EngineCase):
+    """macOS keeps the data of an evicted copy as a cache it drops only when space is needed, so the
+    app must not promise that space "right away" or report it as freed."""
+
+    def test_scan_counts_copies_as_later_and_archive_sources_as_now(self):
+        clip = write(os.path.join(self.projects, "clip.mov"), 2_000_000, age_days=10)
+        src = os.path.join(self.home, "old-project")
+        write(os.path.join(src, "notes.txt"), 300_000)
+        e = self.engine()
+        e.offload()
+        rec = e.make_archive([src], self.home, "old-project", gz=False, auto_delete=True, label="old-project")
+        e.uploaded = {os.readlink(clip), rec["tar"]}
+        rows = {c["id"]: c for c in e.scan_data()["categories"]}
+        row = rows["evict"]
+        self.assertEqual(row["later_bytes"], 2_000_000 + os.path.getsize(rec["tar"]))   # the two local copies
+        self.assertGreaterEqual(row["bytes"] - row["later_bytes"], 300_000)             # the archive source
+
+    def test_rows_never_promise_more_now_than_they_hold(self):
+        rows = {c["id"]: c for c in self.engine().demo_data()["categories"]}
+        for cid, c in rows.items():
+            self.assertTrue(0 <= c["later_bytes"] <= (c["bytes"] or 0), cid)
+        self.assertEqual(rows["offload"]["later_bytes"], rows["offload"]["bytes"])
+        self.assertEqual(rows["sessions"]["later_bytes"], rows["sessions"]["bytes"])
+        self.assertEqual(rows["app-caches"]["later_bytes"], 0)
+        self.assertTrue(0 < rows["evict"]["later_bytes"] < rows["evict"]["bytes"])
+
+    def test_button_reports_evicted_copies_as_a_note(self):
+        clip = write(os.path.join(self.projects, "clip.mov"), 2_000_000, age_days=10)
+        e = self.engine()
+        e.offload()
+        e.uploaded = {os.readlink(clip)}
+        note = e.apply_evict(None)
+        self.assertIsInstance(note, str)
+        self.assertIn("2 MB", note)
+
+
 class Archives(EngineCase):
     def make_source(self):
         src = os.path.join(self.home, "old-project")

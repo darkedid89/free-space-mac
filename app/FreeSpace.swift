@@ -53,8 +53,8 @@ struct Category: Decodable, Identifiable {
     let id: String
     let title: String
     let detail: String
-    let immediate: Bool
     let bytes: Int64?   // nil: size unknown (Trash without Full Disk Access)
+    let laterBytes: Int64   // the part of `bytes` that comes back later, not right away
     let count: Int
     let checked: Bool
     let items: [Item]
@@ -252,12 +252,9 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func selectedBytes(immediate: Bool) -> Int64 {
-        categories.filter { selected.contains($0.id) && $0.immediate == immediate }
-            .reduce(0) { $0 + ($1.bytes ?? 0) }
-    }
-    var immediateBytes: Int64 { selectedBytes(immediate: true) }
-    var laterBytes: Int64 { selectedBytes(immediate: false) }
+    private var chosen: [Category] { categories.filter { selected.contains($0.id) } }
+    var immediateBytes: Int64 { chosen.reduce(0) { $0 + max(($1.bytes ?? 0) - $1.laterBytes, 0) } }
+    var laterBytes: Int64 { chosen.reduce(0) { $0 + $1.laterBytes } }
 
     func load(_ r: ScanResult) {
         free = r.free
@@ -587,7 +584,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(t("Freed right away: %@", fmt(model.immediateBytes))).font(.headline)
                 if model.laterBytes > 0 {
-                    Text(t("After the upload to iCloud: %@ more", fmt(model.laterBytes)))
+                    Text(t("Freed later: %@ more", fmt(model.laterBytes)))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }

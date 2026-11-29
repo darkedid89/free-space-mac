@@ -39,7 +39,7 @@ The interface is in English and Russian and follows the language of your Mac.
 
 | Item in the list | What happens | When the space comes back |
 |---|---|---|
-| **Already in iCloud** | Local copies of offloaded files that iCloud has finished uploading are removed; the file stays in the cloud with a cloud icon. Folders whose verified archive is uploaded are removed too. | Right away |
+| **Already in iCloud** | Folders whose verified archive is uploaded are removed. Local copies of offloaded files that iCloud has finished uploading are released; the file stays in the cloud with a cloud icon. | Removed folders: right away. Released copies: when macOS needs the space |
 | **App caches** | Temporary files of Brave, Firefox, Google Chrome, Telegram, Adobe apps, VS Code, Codex and ChatGPT, and leftover updater downloads. An app that is running is skipped. | Right away |
 | **Developer caches** | Downloaded packages of npm, pip, Homebrew, uv, bun, electron and node-gyp, `npx` packages nothing is using, and `.next` and `__pycache__` folders inside the folders you watch. | Right away |
 | **Large files → iCloud** | In the folders you chose, video, audio, archives, design files and PDFs of 10 MB or more that nobody opened or changed for 5 days move to `iCloud Drive/Mac-offload/`. A link stays at the old place. | After iCloud uploads them |
@@ -128,8 +128,12 @@ archives. A folder must be on the same disk as your home folder.
 ### Good to know
 
 - **Close an app to clear its cache.** Running apps are skipped and shown in orange.
-- **“After the upload to iCloud”** is space that comes back later. Open the app again when the
-  upload is done and press **Free up**; the first item will hold it.
+- **“Freed later”** is space that comes back afterwards. Files moved to iCloud free their space
+  once they are uploaded: open the app again then and press **Free up**. Copies that are already
+  uploaded are released at once, but macOS keeps their data as a cache and hands the space over
+  only when something needs it.
+- **The app shows less free space than Finder.** The app counts what is free this second.
+  Finder adds what macOS can clear on demand, including those released copies.
 - **The Trash shows “size unknown”** unless the app has Full Disk Access
   (System Settings → Privacy & Security → Full Disk Access). It can still be emptied.
 
@@ -223,6 +227,9 @@ Add `--lang en` or `--lang ru` to choose the language of the output.
 - **“Not used” is a guess.** It comes from the file's access and modification times, and macOS
   does not always update the access time when a file is only read. A file you read often may be
   moved anyway and will download again the next time you open it.
+- **“Freed” is measured, not estimated.** After each step the app reads the free space from the
+  disk, so the result can be smaller than the sizes in the list: copies released to iCloud do not
+  count until macOS drops them, and two copies of a file that share their data free it only once.
 - **The space returns at iCloud's speed.** Uploads often run at one or two megabytes per second,
   whatever your connection is. Thirty gigabytes can take hours; keep the Mac awake and on power.
 - **Offline, cloud-only files cannot be opened.**

@@ -23,7 +23,7 @@
 "size unknown" = "размер неизвестен";
 "nothing to free" = "нечего освобождать";
 "Freed right away: %@" = "Сразу освободится: %@";
-"After the upload to iCloud: %@ more" = "После загрузки в iCloud: ещё %@";
+"Freed later: %@ more" = "Освободится позже: ещё %@";
 "Scan again" = "Искать заново";
 "Free up" = "Освободить";
 

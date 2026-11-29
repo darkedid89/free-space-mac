@@ -141,8 +141,8 @@ STR = {
     "title.sessions": ("Old Claude and Codex sessions", "Старые сессии Claude и Codex"),
     "title.trash": ("Trash", "Корзина"),
     # one line each: the app window shows all six categories without scrolling
-    "detail.evict": ("Local copies of what is already uploaded to iCloud. It all stays in the cloud.",
-                     "Копии того, что уже загружено в iCloud. В облаке всё остаётся."),
+    "detail.evict": ("Local copies of what is already in iCloud. macOS gives the space back as needed.",
+                     "Копии того, что уже в iCloud. macOS отдаёт это место по мере надобности."),
     "detail.app-caches": ("Temporary files of browsers and apps. Running apps are skipped.",
                           "Временные файлы браузеров и программ. Открытые программы пропускаются."),
     "detail.dev-caches": ("npm, pip, Homebrew, uv packages and build folders. They download again.",
@@ -167,6 +167,8 @@ STR = {
     "blocked.next": ("next dev is running", "запущен next dev"),
     "note.skipped": ("skipped: {names}", "пропущено: {names}"),
     "note.uploading": ("still uploading to iCloud: {n}", "ещё загружается в iCloud: {n}"),
+    "note.evicted": ("released {n} local copies ({size}); macOS gives that space back when it is needed",
+                     "выгружено копий: {n} ({size}); macOS отдаст это место, когда оно понадобится"),
     "note.offloaded": ("moved {n} files ({size}); the space is freed after the upload to iCloud",
                        "перенесено файлов: {n} ({size}); место освободится после загрузки в iCloud"),
     "note.archived": ("packed archives: {n} ({size}); removed from the Mac after the upload to iCloud",
@@ -940,13 +942,16 @@ def access_problems():
     return out
 
 
-def category(cid, entries, immediate, checked=True, size_known=True, detail=None, list_items=True):
+def category(cid, entries, later=False, checked=True, size_known=True, detail=None, list_items=True):
+    """One row of the app's list. `later`: the space of the whole row comes back later (after the
+    upload to iCloud); a single entry can say the same with its own "later" key."""
     ok = [e for e in entries if not e.get("blocked")]
     size = sum(e["bytes"] for e in ok)
+    later_bytes = sum(e["bytes"] for e in ok if later or e.get("later"))
     top = sorted(ok, key=lambda e: -e["bytes"])[:6] if list_items else []
     return {
-        "id": cid, "title": T("title." + cid), "detail": detail or T("detail." + cid), "immediate": immediate,
-        "bytes": size if size_known else None,
+        "id": cid, "title": T("title." + cid), "detail": detail or T("detail." + cid),
+        "bytes": size if size_known else None, "later_bytes": later_bytes,
         "count": sum(e.get("count", 1) for e in ok),
         "checked": checked and (size > 0 or not size_known),
         "items": [{"name": e["name"], "bytes": e["bytes"]} for e in top if e["bytes"] > 0],
@@ -965,7 +970,9 @@ def scan_data():
     free, total = disk_free()
     cats = []
     uploaded, pending = cloud_state()
-    ev = [{"name": os.path.basename(p), "bytes": s} for p, s in uploaded]
+    # macOS keeps the data of an evicted copy as a cache it can drop at once, so that space
+    # shows up as free only when something needs it: count it as "later"
+    ev = [{"name": os.path.basename(p), "bytes": s, "later": True} for p, s in uploaded]
     for rec in archive_records():
         if rec.get("finalized") or not rec.get("verified"):
             continue
@@ -973,25 +980,25 @@ def scan_data():
         if existing and not why:
             ev.append({"name": T("name.archive_source", label=rec["label"]),
                        "bytes": sum(du_many(existing).values()), "count": rec["file_count"]})
-    cats.append(category("evict", ev, immediate=True))
-    cats.append(category("app-caches", table_entries(APP_CACHES), immediate=True))
-    cats.append(category("dev-caches", dev_entries(), immediate=True))
+    cats.append(category("evict", ev))
+    cats.append(category("app-caches", table_entries(APP_CACHES)))
+    cats.append(category("dev-caches", dev_entries()))
     cands = scan_candidates()
     cats.append(category("offload", [{"name": display(p), "bytes": s} for p, s, _ in cands],
-                         immediate=False, detail=offload_detail()))
+                         later=True, detail=offload_detail()))
     hist = [{"name": shown, "bytes": sum(du_many(paths).values()), "count": len(paths)}
             for _, shown, _, paths, _ in old_history_groups()]
-    cats.append(category("sessions", hist, immediate=False, detail=T("detail.sessions", days=f"{CFG['session_days']:g}")))
+    cats.append(category("sessions", hist, later=True, detail=T("detail.sessions", days=f"{CFG['session_days']:g}")))
     trash = os.path.join(HOME, ".Trash")
     try:
         n = len([x for x in os.listdir(trash) if x != ".DS_Store"])
         cats.append(category("trash", [{"name": T("name.trash"), "bytes": du_bytes(trash), "count": n}],
-                             immediate=True, checked=False, list_items=False))
+                             checked=False, list_items=False))
     except OSError:  # no Full Disk Access: Finder can still empty it, the size is just unknown
         cats.append(category("trash", [{"name": T("name.trash"), "bytes": 0}],
-                             immediate=True, checked=False, size_known=False, list_items=False))
+                             checked=False, size_known=False, list_items=False))
     warnings = [T("warn." + kind, what=what) for kind, what in access_problems()]
-    now_bytes = sum(c["bytes"] or 0 for c in cats if c["immediate"])
+    now_bytes = sum((c["bytes"] or 0) - c["later_bytes"] for c in cats)
     log(f"button scan: {gb(now_bytes)} can be freed now, {len(cands)} files to offload, "
         f"{len(pending)} waiting for upload, warnings: {len(warnings)}")
     return {"free": free, "total": total, "pending_upload": sum(s for _, s in pending),
@@ -1006,21 +1013,20 @@ def demo_data():
         return dict({"name": name, "bytes": int(size * g)}, **extra)
 
     cats = [
-        category("evict", [e("product-demo-final.mov", 3.1), e("brand-assets-2025.zip", 2.4),
-                           e("podcast-episode-12.wav", 1.2), e("keynote-recording.mp4", 0.9),
-                           e(T("name.archive_source", label="old-website"), 4.8, count=5120)], immediate=True),
+        category("evict", [e("product-demo-final.mov", 3.1, later=True), e("brand-assets-2025.zip", 2.4, later=True),
+                           e("podcast-episode-12.wav", 1.2, later=True), e("keynote-recording.mp4", 0.9, later=True),
+                           e(T("name.archive_source", label="old-website"), 4.8, count=5120)]),
         category("app-caches", [e("Google Chrome", 2.9), e("Firefox", 1.7), e("Adobe", 1.1),
-                                e(T("name.updaters"), 0.6), e("Brave", 2.1, blocked=T("blocked.app"))],
-                 immediate=True),
+                                e(T("name.updaters"), 0.6), e("Brave", 2.1, blocked=T("blocked.app"))]),
         category("dev-caches", [e("uv", 6.2), e("npm", 3.1), e(T("name.npx"), 2.4), e("Homebrew", 1.3),
-                                e("pip", 0.9), e(T("name.next"), 0.7)], immediate=True),
+                                e("pip", 0.9), e(T("name.next"), 0.7)]),
         category("offload", [e("~/Projects/launch/teaser-4k.mov", 2.8), e("~/Projects/shop/photos-raw.zip", 2.1),
                              e("~/Projects/brand/logo-pack.psd", 1.4), e("~/Projects/podcast/ep-13-mix.wav", 1.1),
-                             e("~/Projects/shop/catalogue.pdf", 0.4, count=34)], immediate=False,
+                             e("~/Projects/shop/catalogue.pdf", 0.4, count=34)], later=True,
                  detail=T("detail.offload", mb="10", days="5")),
         category("sessions", [e("Claude · Projects-shop", 1.9, count=41), e("Codex · 2026-10", 1.5, count=30)],
-                 immediate=False, detail=T("detail.sessions", days="14")),
-        category("trash", [e(T("name.trash"), 2.2, count=12)], immediate=True, checked=False, list_items=False),
+                 later=True, detail=T("detail.sessions", days="14")),
+        category("trash", [e(T("name.trash"), 2.2, count=12)], checked=False, list_items=False),
     ]
     return {"free": int(61.3 * g), "total": int(494.4 * g), "pending_upload": int(4.2 * g),
             "warnings": [], "folders": ["~/Projects"], "categories": cats}
@@ -1030,7 +1036,7 @@ def demo_apply(ids):
     """The events a real run would print, with made-up numbers. Touches nothing."""
     g = 1_000_000_000
     sample = {
-        "evict": (int(12.4 * g), ""),
+        "evict": (int(4.8 * g), T("note.evicted", n=4, size=fmt_size(int(7.6 * g)))),
         "app-caches": (int(6.3 * g), T("note.skipped", names="Brave")),
         "dev-caches": (int(14.6 * g), ""),
         "trash": (int(2.2 * g), ""),
@@ -1048,8 +1054,11 @@ def demo_apply(ids):
           "pending_upload": int(12.0 * g)})
 
 
+# Each handler does the work and returns a note for the app. How much space it freed is measured
+# by apply_json from the disk itself: sizes of removed things overstate it (data shared between
+# copies, and copies evicted to iCloud, which macOS keeps as a cache until the space is needed).
+
 def apply_caches(entries, only):
-    freed = 0
     skipped = []
     for e in entries:
         if only and e["key"] not in only:
@@ -1059,25 +1068,28 @@ def apply_caches(entries, only):
             continue
         uv = shutil.which("uv") or os.path.join(HOME, ".local", "bin", "uv")
         if e.get("command") == "uv" and os.path.exists(uv):
-            before = du_bytes(e["paths"][0])
             subprocess.run([uv, "cache", "clean"], capture_output=True, env=dict(os.environ, UV_LOCK_TIMEOUT="20"))
-            freed += max(0, before - du_bytes(e["paths"][0]))
             continue
         for p in e["paths"]:
-            freed += safe_remove(p)
-    return freed, T("note.skipped", names=", ".join(skipped)) if skipped else ""
+            safe_remove(p)
+    return T("note.skipped", names=", ".join(skipped)) if skipped else ""
 
 
 def apply_evict(_only):
     fin = finalize(all_archives=True)
     ev = evict(manual=True)
+    notes = []
+    if ev["files"]:
+        notes.append(T("note.evicted", n=ev["files"], size=fmt_size(ev["freed"])))
     waiting = fin["waiting"] + ev["waiting"]
-    return fin["bytes"] + ev["freed"], T("note.uploading", n=waiting) if waiting else ""
+    if waiting:
+        notes.append(T("note.uploading", n=waiting))
+    return " · ".join(notes)
 
 
 def apply_offload(_only):
     r = offload()
-    return 0, T("note.offloaded", n=r["moved"], size=fmt_size(r["bytes"]))
+    return T("note.offloaded", n=r["moved"], size=fmt_size(r["bytes"]))
 
 
 def apply_sessions(_only):
@@ -1092,16 +1104,26 @@ def apply_sessions(_only):
         if rec:
             made += 1
             size += rec["bytes"]
-    return 0, T("note.archived", n=made, size=fmt_size(size))
+    return T("note.archived", n=made, size=fmt_size(size))
 
 
 def apply_trash(_only):
-    before, _ = disk_free()
     r = subprocess.run(["osascript", "-e", 'tell application "Finder" to empty trash'], capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(r.stderr.strip() or T("err.trash"))
-    time.sleep(2)
-    return max(0, disk_free()[0] - before), ""
+    return ""
+
+
+def settled_free():
+    """Free space once the file system has caught up with the deletions (it lags by a moment)."""
+    last = disk_free()[0]
+    for _ in range(8):
+        time.sleep(0.5)
+        now = disk_free()[0]
+        if now == last:
+            break
+        last = now
+    return last
 
 
 def apply_json(ids):
@@ -1122,19 +1144,22 @@ def apply_json(ids):
         "offload": apply_offload,
         "sessions": apply_sessions,
     }
-    free_before, _ = disk_free()
+    free_before = free_now = disk_free()[0]
     for cid in APPLY_ORDER:
         if cid not in wanted:
             continue
         emit({"event": "start", "id": cid, "title": T("title." + cid)})
         try:
-            freed, note = handlers[cid](wanted[cid])
-            log(f"button {cid}: freed {gb(freed)}")
+            note = handlers[cid](wanted[cid])
+            before, free_now = free_now, settled_free()
+            freed = max(0, free_now - before)   # what the disk really gained during this step
+            log(f"button {cid}: free space grew by {gb(freed)}")
             emit({"event": "done", "id": cid, "freed": freed, "note": note})
         except Exception as e:
+            free_now = disk_free()[0]
             log(f"button {cid}: ERROR {e!r}")
             emit({"event": "error", "id": cid, "message": str(e)})
-    emit({"event": "finished", "free_before": free_before, "free_after": disk_free()[0],
+    emit({"event": "finished", "free_before": free_before, "free_after": free_now,
           "pending_upload": sum(s for _, s in cloud_state()[1])})
 
 
